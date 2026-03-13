@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Video, VideoOff, Mic, MicOff, ChevronRight, AlertCircle, Volume2 } from 'lucide-react';
 import { useInterview } from '../context/InterviewContext';
-import { startInterview, submitAnswer, completeInterview, getSession } from '../services/api';
+import { startInterview, submitAnswer, completeInterview, getSession, transcribeAudio } from '../services/api';
 
 interface Answer {
   questionId: number;
@@ -101,6 +101,8 @@ const Interview = () => {
   const recordingTimerRef = useRef<NodeJS.Timeout | null>(null);
   const volumeIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const isRecordingRef = useRef(false);
+  const liveTranscriptionTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const hasBrowserSpeechWorkedRef = useRef<boolean>(false);
 
   // Load session data if not available
   useEffect(() => {
@@ -125,61 +127,76 @@ const Interview = () => {
     loadSession();
   }, [sessionId, interviewData, setInterviewData]);
 
-  // Initialize Speech Recognition
-  useEffect(() => {
+  // Helper: create a fresh SpeechRecognition instance
+  const createRecognition = useCallback(() => {
     const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SpeechRecognitionAPI) {
-      const recognition = new SpeechRecognitionAPI();
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.lang = 'en-US';
-
-      recognition.onresult = (event: SpeechRecognitionEvent) => {
-        let interim = '';
-        let final = '';
-
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          const transcript = event.results[i][0].transcript;
-          if (event.results[i].isFinal) {
-            final += transcript + ' ';
-            // Count words for speech rate
-            const words = transcript.trim().split(/\s+/).length;
-            speechMetricsRef.current.wordCount += words;
-          } else {
-            interim += transcript;
-          }
-        }
-
-        if (final) {
-          setCurrentTranscript(prev => prev + final);
-        }
-        setInterimTranscript(interim);
-        setIsSpeaking(interim.length > 0 || final.length > 0);
-      };
-
-      recognition.onend = () => {
-        // Restart if still recording
-        if (isRecordingRef.current) {
-          try {
-            recognition.start();
-          } catch (e) {
-            console.log('Recognition restart error:', e);
-          }
-        }
-      };
-
-      recognition.onerror = (event) => {
-        console.log('Speech recognition error:', event);
-      };
-
-      recognitionRef.current = recognition;
-    } else {
+    if (!SpeechRecognitionAPI) {
       setError('Speech recognition is not supported in this browser. Please use Chrome.');
+      return null;
     }
 
+    const recognition = new SpeechRecognitionAPI();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
+
+    recognition.onresult = (event: SpeechRecognitionEvent) => {
+      hasBrowserSpeechWorkedRef.current = true;
+      let interim = '';
+      let final = '';
+
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          final += transcript + ' ';
+          // Count words for speech rate
+          const words = transcript.trim().split(/\s+/).length;
+          speechMetricsRef.current.wordCount += words;
+        } else {
+          interim += transcript;
+        }
+      }
+
+      if (final) {
+        setCurrentTranscript(prev => prev + final);
+      }
+      setInterimTranscript(interim);
+      setIsSpeaking(interim.length > 0 || final.length > 0);
+    };
+
+    recognition.onend = () => {
+      // Restart if still recording (handles Chrome's automatic timeouts)
+      if (isRecordingRef.current) {
+        try {
+          recognition.start();
+        } catch (e) {
+          console.log('Recognition restart error:', e);
+        }
+      }
+    };
+
+    recognition.onerror = (event: Event & { error?: string }) => {
+      const errorType = (event as { error?: string }).error || 'unknown';
+      console.log('Speech recognition error:', errorType);
+
+      // Only show user-facing errors for non-recoverable issues
+      if (errorType === 'not-allowed') {
+        setError('Microphone access denied. Please allow microphone permissions and try again.');
+      } else if (errorType === 'audio-capture') {
+        setError('No microphone found. Please connect a microphone and try again.');
+      }
+      // 'network', 'no-speech', and 'aborted' are transient — onend will auto-restart
+    };
+
+    return recognition;
+  }, []);
+
+  // Cleanup recognition on unmount
+  useEffect(() => {
     return () => {
       if (recognitionRef.current) {
-        recognitionRef.current.abort();
+        try { recognitionRef.current.abort(); } catch (_) { /* ignore */ }
+        recognitionRef.current = null;
       }
     };
   }, []);
@@ -208,7 +225,7 @@ const Interview = () => {
       // Setup media recorder for audio
       const audioStream = new MediaStream(stream.getAudioTracks());
       mediaRecorderRef.current = new MediaRecorder(audioStream);
-      
+
       mediaRecorderRef.current.ondataavailable = (event) => {
         if (event.data.size > 0) {
           audioChunksRef.current.push(event.data);
@@ -223,6 +240,19 @@ const Interview = () => {
 
   // Stop camera
   const stopCamera = useCallback(() => {
+    // Stop recording first if active, to clean up timers and speech recognition
+    if (isRecordingRef.current) {
+      isRecordingRef.current = false;
+      if (recognitionRef.current) {
+        try { recognitionRef.current.abort(); } catch (_) { /* ignore */ }
+        recognitionRef.current = null;
+      }
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      }
+      setIsRecording(false);
+      setIsSpeaking(false);
+    }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
@@ -236,6 +266,9 @@ const Interview = () => {
     if (recordingTimerRef.current) {
       clearInterval(recordingTimerRef.current);
     }
+    if (liveTranscriptionTimerRef.current) {
+      clearInterval(liveTranscriptionTimerRef.current);
+    }
     setIsCameraOn(false);
   }, []);
 
@@ -247,6 +280,7 @@ const Interview = () => {
     }
 
     // Reset state
+    hasBrowserSpeechWorkedRef.current = false;
     setCurrentTranscript('');
     setInterimTranscript('');
     audioChunksRef.current = [];
@@ -263,12 +297,20 @@ const Interview = () => {
     setRecordingTime(0);
     setError(null);
 
-    // Start speech recognition
+    // Abort any previous recognition instance and create a fresh one
     if (recognitionRef.current) {
+      try { recognitionRef.current.abort(); } catch (_) { /* ignore */ }
+      recognitionRef.current = null;
+    }
+
+    const recognition = createRecognition();
+    if (recognition) {
+      recognitionRef.current = recognition;
       try {
-        recognitionRef.current.start();
+        recognition.start();
       } catch (e) {
-        console.log('Recognition already started:', e);
+        console.error('Failed to start speech recognition:', e);
+        setError('Failed to start speech recognition. Please refresh and try again.');
       }
     }
 
@@ -277,6 +319,27 @@ const Interview = () => {
       mediaRecorderRef.current.start(100);
     }
 
+    // Start live transcription fallback timer (every 4 seconds)
+    liveTranscriptionTimerRef.current = setInterval(async () => {
+      if (hasBrowserSpeechWorkedRef.current || !isRecordingRef.current) return;
+
+      const chunks = audioChunksRef.current;
+      if (chunks.length === 0) return;
+
+      const audioBlob = new Blob(chunks, { type: 'audio/webm' });
+      try {
+        const response = await transcribeAudio(audioBlob);
+        if (response && response.transcript) {
+          const text = response.transcript.trim();
+          if (text) {
+            setCurrentTranscript(text);
+          }
+        }
+      } catch (err) {
+        console.log('Live transcription fallback chunk failed:', err);
+      }
+    }, 4000);
+
     // Start volume monitoring
     volumeIntervalRef.current = setInterval(() => {
       if (analyserRef.current) {
@@ -284,7 +347,7 @@ const Interview = () => {
         analyserRef.current.getByteFrequencyData(dataArray);
         const average = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
         setVolumeLevel(average);
-        
+
         // Track volume samples for confidence calculation
         speechMetricsRef.current.volumeSamples.push(average);
 
@@ -314,14 +377,13 @@ const Interview = () => {
   // Stop recording answer
   const stopRecording = useCallback(() => {
     isRecordingRef.current = false;
-    
-    // Stop speech recognition
+
+    // Stop speech recognition — abort and discard the instance
     if (recognitionRef.current) {
       try {
-        recognitionRef.current.stop();
-      } catch (e) {
-        console.log('Recognition stop error:', e);
-      }
+        recognitionRef.current.abort();
+      } catch (_) { /* ignore */ }
+      recognitionRef.current = null;
     }
 
     // Stop media recorder
@@ -337,6 +399,10 @@ const Interview = () => {
     if (volumeIntervalRef.current) {
       clearInterval(volumeIntervalRef.current);
       volumeIntervalRef.current = null;
+    }
+    if (liveTranscriptionTimerRef.current) {
+      clearInterval(liveTranscriptionTimerRef.current);
+      liveTranscriptionTimerRef.current = null;
     }
 
     // Calculate final metrics
@@ -364,15 +430,35 @@ const Interview = () => {
 
   // Handle answer submission
   const handleSubmitAnswer = async () => {
-    if (!currentTranscript.trim() || !sessionId || !interviewData) {
-      setError('Please record your answer first');
-      return;
-    }
-
     if (isRecording) {
       stopRecording();
       // Wait a moment for the recording to finish
       await new Promise(resolve => setTimeout(resolve, 500));
+    }
+
+    // Create audio blob from recorded chunks
+    const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+
+    let finalTranscript = currentTranscript.trim();
+
+    // If SpeechRecognition failed (transcript empty) but we have audio, use backend fallback
+    if (!finalTranscript && audioBlob.size > 0) {
+      setIsSubmitting(true);
+      try {
+        const response = await transcribeAudio(audioBlob);
+        if (response && response.transcript) {
+          finalTranscript = response.transcript.trim();
+          setCurrentTranscript(finalTranscript); // update UI
+        }
+      } catch (err) {
+        console.error('Backend transcription failed:', err);
+      }
+    }
+
+    if (!finalTranscript || !sessionId || !interviewData) {
+      setIsSubmitting(false);
+      setError('Please record your answer first. No audio was detected.');
+      return;
     }
 
     setIsSubmitting(true);
@@ -382,18 +468,15 @@ const Interview = () => {
       // Calculate speech confidence (0-100)
       const metrics = speechMetricsRef.current;
       const volumeScore = Math.min(100, (metrics.avgVolume / 40) * 100);
-      const rateScore = metrics.speechRate >= 100 && metrics.speechRate <= 160 ? 100 : 
-                        metrics.speechRate < 100 ? (metrics.speechRate / 100) * 100 :
-                        Math.max(0, 100 - (metrics.speechRate - 160) * 2);
+      const rateScore = metrics.speechRate >= 100 && metrics.speechRate <= 160 ? 100 :
+        metrics.speechRate < 100 ? (metrics.speechRate / 100) * 100 :
+          Math.max(0, 100 - (metrics.speechRate - 160) * 2);
       const pauseScore = Math.max(0, 100 - (metrics.pauseCount * 15));
-      
+
       const speechConfidence = Math.round(volumeScore * 0.4 + rateScore * 0.3 + pauseScore * 0.3);
 
-      // Create audio blob from recorded chunks
-      const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-
       // Submit answer
-      await submitAnswer(sessionId, currentQuestion.id, currentTranscript, speechConfidence);
+      await submitAnswer(sessionId, currentQuestion.id, finalTranscript, speechConfidence);
 
       // Save answer locally
       const newAnswer: Answer = {
@@ -421,17 +504,17 @@ const Interview = () => {
         // Calculate overall confidence from all answers
         const allSpeechConfidences = updatedAnswers.map(a => {
           const volScore = Math.min(100, (a.speechMetrics.avgVolume / 40) * 100);
-          const rateScore = a.speechMetrics.speechRate >= 100 && a.speechMetrics.speechRate <= 160 ? 100 : 
-                          a.speechMetrics.speechRate < 100 ? (a.speechMetrics.speechRate / 100) * 100 :
-                          Math.max(0, 100 - (a.speechMetrics.speechRate - 160) * 2);
+          const rateScore = a.speechMetrics.speechRate >= 100 && a.speechMetrics.speechRate <= 160 ? 100 :
+            a.speechMetrics.speechRate < 100 ? (a.speechMetrics.speechRate / 100) * 100 :
+              Math.max(0, 100 - (a.speechMetrics.speechRate - 160) * 2);
           const pauseScore = Math.max(0, 100 - (a.speechMetrics.pauseCount * 15));
           return volScore * 0.4 + rateScore * 0.3 + pauseScore * 0.3;
         });
-        
+
         const avgConfidence = Math.round(
           allSpeechConfidences.reduce((a, b) => a + b, 0) / allSpeechConfidences.length
         );
-        
+
         await completeInterview(sessionId, avgConfidence);
         stopCamera();
         navigate(`/report/${sessionId}`);
@@ -527,7 +610,7 @@ const Interview = () => {
           {/* Video Section */}
           <div className="card">
             <h2 className="text-lg font-semibold text-gray-900 mb-4">Video Recording</h2>
-            
+
             <div className="video-container mb-4 relative">
               <video
                 ref={videoRef}
@@ -557,7 +640,7 @@ const Interview = () => {
                   <div className="flex items-center gap-2 bg-black/50 p-2 rounded-lg">
                     <Volume2 className={`w-5 h-5 ${isSpeaking ? 'text-green-400' : 'text-gray-400'}`} />
                     <div className="flex-1 h-2 bg-gray-700 rounded-full overflow-hidden">
-                      <div 
+                      <div
                         className={`h-full transition-all duration-100 ${volumeLevel > 20 ? 'bg-green-500' : 'bg-gray-500'}`}
                         style={{ width: `${Math.min(100, volumeLevel * 2)}%` }}
                       />
@@ -574,11 +657,10 @@ const Interview = () => {
             <div className="flex justify-center gap-4 mb-4">
               <button
                 onClick={isCameraOn ? stopCamera : startCamera}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors ${
-                  isCameraOn 
-                    ? 'bg-red-100 text-red-600 hover:bg-red-200' 
-                    : 'bg-green-100 text-green-600 hover:bg-green-200'
-                }`}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors ${isCameraOn
+                  ? 'bg-red-100 text-red-600 hover:bg-red-200'
+                  : 'bg-green-100 text-green-600 hover:bg-green-200'
+                  }`}
               >
                 {isCameraOn ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
                 {isCameraOn ? 'Stop Camera' : 'Start Camera'}
@@ -586,13 +668,12 @@ const Interview = () => {
               <button
                 onClick={isRecording ? stopRecording : startRecording}
                 disabled={!isCameraOn}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors ${
-                  !isCameraOn 
-                    ? 'bg-gray-100 text-gray-400 cursor-not-allowed' 
-                    : isRecording 
-                      ? 'bg-red-500 text-white hover:bg-red-600' 
-                      : 'bg-blue-100 text-blue-600 hover:bg-blue-200'
-                }`}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors ${!isCameraOn
+                  ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                  : isRecording
+                    ? 'bg-red-500 text-white hover:bg-red-600'
+                    : 'bg-blue-100 text-blue-600 hover:bg-blue-200'
+                  }`}
               >
                 {isRecording ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
                 {isRecording ? 'Stop Recording' : 'Start Recording'}
@@ -637,7 +718,7 @@ const Interview = () => {
                   </p>
                 ) : (
                   <p className="text-gray-400 italic text-center py-8">
-                    {isRecording 
+                    {isRecording
                       ? '🎤 Start speaking... your words will appear here in real-time'
                       : '👆 Click "Start Recording" and speak your answer'}
                   </p>
@@ -653,12 +734,11 @@ const Interview = () => {
 
             <button
               onClick={handleSubmitAnswer}
-              disabled={!currentTranscript.trim() || isSubmitting}
-              className={`w-full py-3 px-6 rounded-lg font-semibold text-white flex items-center justify-center gap-2 transition-all duration-200 ${
-                !currentTranscript.trim() || isSubmitting
-                  ? 'bg-gray-400 cursor-not-allowed'
-                  : 'bg-primary-600 hover:bg-primary-700 hover:shadow-lg'
-              }`}
+              disabled={(!currentTranscript.trim() && audioChunksRef.current.length === 0) || isSubmitting}
+              className={`w-full py-3 px-6 rounded-lg font-semibold text-white flex items-center justify-center gap-2 transition-all duration-200 ${(!currentTranscript.trim() && audioChunksRef.current.length === 0) || isSubmitting
+                ? 'bg-gray-400 cursor-not-allowed'
+                : 'bg-primary-600 hover:bg-primary-700 hover:shadow-lg'
+                }`}
             >
               {isSubmitting ? (
                 <>

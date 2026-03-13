@@ -2,14 +2,16 @@
 Interview Routes - Handle interview session and answer submission
 """
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, UploadFile, File
 from pydantic import BaseModel
 from typing import List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.orm.attributes import flag_modified
 from datetime import datetime
 
 from app.database import get_db, Interview
+from app.services.question_generator import client as ai_client
 
 router = APIRouter()
 
@@ -96,6 +98,8 @@ async def submit_answer(
     
     interview.answers = answers
     interview.confidence_scores = confidence_scores
+    flag_modified(interview, "answers")
+    flag_modified(interview, "confidence_scores")
     
     # Update status to in_progress if it was pending
     if interview.status == "pending":
@@ -168,3 +172,24 @@ async def get_interview_status(session_id: str, db: AsyncSession = Depends(get_d
         "created_at": interview.created_at.isoformat() if interview.created_at else None,
         "completed_at": interview.completed_at.isoformat() if interview.completed_at else None
     }
+
+
+@router.post("/transcribe")
+async def transcribe_audio(file: UploadFile = File(...)):
+    """Transcribe audio using Groq Whisper (fallback for browser SpeechRecognition)"""
+    if not ai_client:
+        raise HTTPException(status_code=400, detail="AI provider not configured for transcription")
+
+    content = await file.read()
+    if len(content) == 0:
+        raise HTTPException(status_code=400, detail="Empty audio file")
+
+    try:
+        transcription = await ai_client.audio.transcriptions.create(
+            model="whisper-large-v3-turbo",
+            file=(file.filename or "recording.webm", content),
+            language="en",
+        )
+        return {"success": True, "transcript": transcription.text}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Transcription failed: {str(e)}")

@@ -6,9 +6,27 @@ import os
 from openai import AsyncOpenAI
 from typing import List, Dict, Any, Optional
 
-# Initialize client only if API key is available
-_api_key = os.getenv("OPENAI_API_KEY")
-client: Optional[AsyncOpenAI] = AsyncOpenAI(api_key=_api_key) if _api_key else None
+# Initialize AI client based on AI_PROVIDER env var
+_ai_provider = os.getenv("AI_PROVIDER", "groq").lower()
+
+client: Optional[AsyncOpenAI] = None
+MODEL_NAME: str = "llama-3.1-8b-instant"  # default
+
+if _ai_provider == "groq":
+    _api_key = os.getenv("GROQ_API_KEY")
+    MODEL_NAME = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+    if _api_key:
+        client = AsyncOpenAI(api_key=_api_key, base_url="https://api.groq.com/openai/v1")
+elif _ai_provider == "ollama":
+    _base_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1")
+    MODEL_NAME = os.getenv("OLLAMA_MODEL", "llama3.1")
+    client = AsyncOpenAI(api_key="ollama", base_url=_base_url)
+else:
+    # Fallback to OpenAI
+    _api_key = os.getenv("OPENAI_API_KEY")
+    MODEL_NAME = os.getenv("OPENAI_MODEL", "gpt-3.5-turbo")
+    if _api_key:
+        client = AsyncOpenAI(api_key=_api_key)
 
 
 class QuestionGenerator:

@@ -13,7 +13,7 @@ const api = axios.create({
 export const uploadResume = async (file: File, numQuestions: number = 5) => {
   const formData = new FormData();
   formData.append('file', file);
-  
+
   const response = await api.post(`/resume/upload?num_questions=${numQuestions}`, formData, {
     headers: {
       'Content-Type': 'multipart/form-data',
@@ -55,6 +55,18 @@ export const completeInterview = async (sessionId: string, overallConfidence?: n
 
 export const getInterviewStatus = async (sessionId: string) => {
   const response = await api.get(`/interview/status/${sessionId}`);
+  return response.data;
+};
+
+export const transcribeAudio = async (audioBlob: Blob) => {
+  const formData = new FormData();
+  formData.append('file', audioBlob, 'recording.webm');
+
+  const response = await api.post('/interview/transcribe', formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  });
   return response.data;
 };
 
