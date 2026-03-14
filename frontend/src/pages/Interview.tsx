@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Video, VideoOff, Mic, MicOff, ChevronRight, AlertCircle, Volume2 } from 'lucide-react';
+import { Video, VideoOff, Mic, MicOff, ChevronRight, AlertCircle, Volume2, Volume1 } from 'lucide-react';
 import { useInterview } from '../context/InterviewContext';
 import { startInterview, submitAnswer, completeInterview, getSession, transcribeAudio } from '../services/api';
 
@@ -77,6 +77,7 @@ const Interview = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
   const [volumeLevel, setVolumeLevel] = useState(0);
+  const [isBotSpeaking, setIsBotSpeaking] = useState(false);
 
   // Speech metrics for current answer
   const speechMetricsRef = useRef({
@@ -103,6 +104,39 @@ const Interview = () => {
   const isRecordingRef = useRef(false);
   const liveTranscriptionTimerRef = useRef<NodeJS.Timeout | null>(null);
   const hasBrowserSpeechWorkedRef = useRef<boolean>(false);
+  const ttsUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+
+  // TTS: Speak a question aloud using the browser's built-in SpeechSynthesis
+  const speakQuestion = useCallback((text: string) => {
+    // Cancel any ongoing speech
+    window.speechSynthesis.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 0.95;
+    utterance.pitch = 1.0;
+    utterance.volume = 1.0;
+    utterance.lang = 'en-US';
+
+    // Try to pick a natural-sounding voice
+    const voices = window.speechSynthesis.getVoices();
+    const preferred = voices.find(v => v.lang.startsWith('en') && v.name.toLowerCase().includes('female'))
+      || voices.find(v => v.lang.startsWith('en') && v.name.toLowerCase().includes('google'))
+      || voices.find(v => v.lang.startsWith('en'));
+    if (preferred) utterance.voice = preferred;
+
+    utterance.onstart = () => setIsBotSpeaking(true);
+    utterance.onend = () => setIsBotSpeaking(false);
+    utterance.onerror = () => setIsBotSpeaking(false);
+
+    ttsUtteranceRef.current = utterance;
+    window.speechSynthesis.speak(utterance);
+  }, []);
+
+  // Stop TTS if currently speaking
+  const stopBotSpeaking = useCallback(() => {
+    window.speechSynthesis.cancel();
+    setIsBotSpeaking(false);
+  }, []);
 
   // Load session data if not available
   useEffect(() => {
@@ -269,6 +303,7 @@ const Interview = () => {
     if (liveTranscriptionTimerRef.current) {
       clearInterval(liveTranscriptionTimerRef.current);
     }
+    stopBotSpeaking();
     setIsCameraOn(false);
   }, []);
 
@@ -278,6 +313,9 @@ const Interview = () => {
       setError('Please enable camera first');
       return;
     }
+
+    // Stop bot speaking before user starts answering
+    stopBotSpeaking();
 
     // Reset state
     hasBrowserSpeechWorkedRef.current = false;
@@ -422,6 +460,17 @@ const Interview = () => {
   }, []);
 
   // Start interview on component mount
+  // Auto-speak the current question whenever it changes
+  useEffect(() => {
+    if (interviewData && interviewData.questions[currentQuestionIndex]) {
+      // Small delay to let voices load on first render
+      const timer = setTimeout(() => {
+        speakQuestion(interviewData.questions[currentQuestionIndex].question);
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [currentQuestionIndex, interviewData, speakQuestion]);
+
   useEffect(() => {
     if (sessionId && interviewData) {
       startInterview(sessionId).catch(console.error);
@@ -538,6 +587,7 @@ const Interview = () => {
   useEffect(() => {
     return () => {
       stopCamera();
+      stopBotSpeaking();
       if (recognitionRef.current) {
         recognitionRef.current.abort();
       }
@@ -703,6 +753,17 @@ const Interview = () => {
               <h2 className="text-xl font-semibold text-gray-900">
                 {currentQuestion.question}
               </h2>
+              <button
+                onClick={() => speakQuestion(currentQuestion.question)}
+                disabled={isBotSpeaking}
+                className={`mt-3 flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${isBotSpeaking
+                    ? 'bg-purple-100 text-purple-700 cursor-default'
+                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  }`}
+              >
+                <Volume1 className={`w-4 h-4 ${isBotSpeaking ? 'animate-pulse' : ''}`} />
+                {isBotSpeaking ? 'Speaking...' : '🔊 Replay Question'}
+              </button>
             </div>
 
             {/* Transcribed Answer Display */}
