@@ -598,8 +598,8 @@ const Interview = () => {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading interview...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500 mx-auto mb-4"></div>
+          <p style={{ color: 'var(--text-secondary)' }}>Loading interview...</p>
         </div>
       </div>
     );
@@ -610,9 +610,9 @@ const Interview = () => {
       <div className="min-h-screen flex items-center justify-center p-4">
         <div className="card max-w-md text-center">
           <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <h2 className="text-xl font-bold text-gray-900 mb-2">Session Not Found</h2>
-          <p className="text-gray-600 mb-4">Please upload your resume to start a new interview.</p>
-          <button onClick={() => navigate('/')} className="btn-primary">
+          <h2 className="text-xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>Session Not Found</h2>
+          <p className="mb-4" style={{ color: 'var(--text-secondary)' }}>Please upload your resume to start a new interview.</p>
+          <button onClick={() => navigate('/setup')} className="btn-primary">
             Go Back Home
           </button>
         </div>
@@ -627,18 +627,18 @@ const Interview = () => {
     <div className="min-h-screen py-8 px-4">
       <div className="max-w-6xl mx-auto">
         {/* Header */}
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">
+        <div className="mb-6 animate-fade-in">
+          <h1 className="text-2xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>
             Voice Interview Session
           </h1>
-          <p className="text-gray-600">
-            Welcome, {interviewData.candidateName || 'Candidate'} - Speak your answers clearly
+          <p style={{ color: 'var(--text-secondary)' }}>
+            Welcome, {interviewData.candidateName || 'Candidate'} — Speak your answers clearly
           </p>
         </div>
 
         {/* Progress Bar */}
         <div className="mb-6">
-          <div className="flex justify-between text-sm text-gray-600 mb-2">
+          <div className="flex justify-between text-sm mb-2" style={{ color: 'var(--text-secondary)' }}>
             <span>Question {currentQuestionIndex + 1} of {interviewData.questions.length}</span>
             <span>{Math.round(progress)}% Complete</span>
           </div>
@@ -649,17 +649,17 @@ const Interview = () => {
 
         {/* Error Alert */}
         {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-center gap-3">
+          <div className="mb-6 p-4 rounded-xl flex items-center gap-3 animate-slide-down" style={{ background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
             <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0" />
-            <p className="text-red-700">{error}</p>
-            <button onClick={() => setError(null)} className="ml-auto text-red-500 hover:text-red-700">×</button>
+            <p className="text-red-500">{error}</p>
+            <button onClick={() => setError(null)} className="ml-auto text-red-400 hover:text-red-300">×</button>
           </div>
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Video Section */}
           <div className="card">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Video Recording</h2>
+            <h2 className="text-lg font-semibold mb-4" style={{ color: 'var(--text-primary)' }}>Video Recording</h2>
 
             <div className="video-container mb-4 relative">
               <video
@@ -670,11 +670,11 @@ const Interview = () => {
                 className={isCameraOn ? 'w-full h-full object-cover' : 'hidden'}
               />
               {!isCameraOn && (
-                <div className="absolute inset-0 flex items-center justify-center bg-gray-800 rounded-lg">
+                <div className="absolute inset-0 flex items-center justify-center rounded-2xl" style={{ background: '#0f0d1a' }}>
                   <div className="text-center text-white">
-                    <VideoOff className="w-16 h-16 mx-auto mb-2 opacity-50" />
-                    <p>Camera is off</p>
-                    <p className="text-sm text-gray-400 mt-1">Enable camera to start</p>
+                    <VideoOff className="w-16 h-16 mx-auto mb-2 opacity-40" />
+                    <p className="font-medium">Camera is off</p>
+                    <p className="text-sm text-gray-500 mt-1">Enable camera to start</p>
                   </div>
                 </div>
               )}
@@ -707,10 +707,12 @@ const Interview = () => {
             <div className="flex justify-center gap-4 mb-4">
               <button
                 onClick={isCameraOn ? stopCamera : startCamera}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors ${isCameraOn
-                  ? 'bg-red-100 text-red-600 hover:bg-red-200'
-                  : 'bg-green-100 text-green-600 hover:bg-green-200'
-                  }`}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl font-medium transition-all duration-200"
+                style={{
+                  background: isCameraOn ? 'rgba(239, 68, 68, 0.1)' : 'rgba(34, 197, 94, 0.1)',
+                  color: isCameraOn ? '#ef4444' : '#22c55e',
+                  border: `1px solid ${isCameraOn ? 'rgba(239, 68, 68, 0.2)' : 'rgba(34, 197, 94, 0.2)'}`,
+                }}
               >
                 {isCameraOn ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
                 {isCameraOn ? 'Stop Camera' : 'Start Camera'}
@@ -718,12 +720,22 @@ const Interview = () => {
               <button
                 onClick={isRecording ? stopRecording : startRecording}
                 disabled={!isCameraOn}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors ${!isCameraOn
-                  ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                  : isRecording
-                    ? 'bg-red-500 text-white hover:bg-red-600'
-                    : 'bg-blue-100 text-blue-600 hover:bg-blue-200'
-                  }`}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl font-medium transition-all duration-200"
+                style={{
+                  background: !isCameraOn
+                    ? 'var(--bg-glass)'
+                    : isRecording
+                      ? '#ef4444'
+                      : 'rgba(99, 102, 241, 0.1)',
+                  color: !isCameraOn
+                    ? 'var(--text-muted)'
+                    : isRecording
+                      ? '#ffffff'
+                      : '#6366f1',
+                  border: `1px solid ${!isCameraOn ? 'var(--border-glass)' : isRecording ? '#ef4444' : 'rgba(99, 102, 241, 0.2)'}`,
+                  cursor: !isCameraOn ? 'not-allowed' : 'pointer',
+                  opacity: !isCameraOn ? 0.5 : 1,
+                }}
               >
                 {isRecording ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
                 {isRecording ? 'Stop Recording' : 'Start Recording'}
@@ -731,13 +743,13 @@ const Interview = () => {
             </div>
 
             {/* Recording Status */}
-            <div className="text-center p-3 bg-gray-50 rounded-lg">
+            <div className="text-center p-3 rounded-xl" style={{ background: 'var(--bg-glass)', border: '1px solid var(--border-glass)' }}>
               {!isCameraOn ? (
-                <p className="text-sm text-gray-500">👆 Click "Start Camera" to begin</p>
+                <p className="text-sm" style={{ color: 'var(--text-muted)' }}>👆 Click "Start Camera" to begin</p>
               ) : !isRecording ? (
-                <p className="text-sm text-gray-500">🎤 Click "Start Recording" and speak your answer</p>
+                <p className="text-sm" style={{ color: 'var(--text-muted)' }}>🎤 Click "Start Recording" and speak your answer</p>
               ) : (
-                <p className="text-sm text-green-600 font-medium">
+                <p className="text-sm text-green-500 font-medium">
                   {isSpeaking ? '🎤 Listening... keep speaking!' : '⏳ Waiting for you to speak...'}
                 </p>
               )}
@@ -747,18 +759,18 @@ const Interview = () => {
           {/* Question & Answer Section */}
           <div className="card">
             <div className="mb-6">
-              <span className="inline-block px-3 py-1 bg-primary-100 text-primary-700 rounded-full text-sm font-medium mb-3">
+              <span className="inline-block px-3 py-1 rounded-full text-sm font-medium mb-3" style={{ background: 'rgba(99, 102, 241, 0.1)', color: '#818cf8' }}>
                 {currentQuestion.type} • {currentQuestion.skill_area}
               </span>
-              <h2 className="text-xl font-semibold text-gray-900">
+              <h2 className="text-xl font-semibold" style={{ color: 'var(--text-primary)' }}>
                 {currentQuestion.question}
               </h2>
               <button
                 onClick={() => speakQuestion(currentQuestion.question)}
                 disabled={isBotSpeaking}
                 className={`mt-3 flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${isBotSpeaking
-                    ? 'bg-purple-100 text-purple-700 cursor-default'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  ? 'bg-purple-100 text-purple-700 cursor-default'
+                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                   }`}
               >
                 <Volume1 className={`w-4 h-4 ${isBotSpeaking ? 'animate-pulse' : ''}`} />
@@ -768,24 +780,24 @@ const Interview = () => {
 
             {/* Transcribed Answer Display */}
             <div className="mb-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-sm font-medium mb-2" style={{ color: 'var(--text-secondary)' }}>
                 Your Answer (Voice Transcription)
               </label>
-              <div className="min-h-48 max-h-64 p-4 bg-gray-50 rounded-lg border border-gray-200 overflow-y-auto">
+              <div className="min-h-48 max-h-64 p-4 rounded-xl overflow-y-auto" style={{ background: 'var(--bg-glass)', border: '1px solid var(--border-glass)' }}>
                 {currentTranscript || interimTranscript ? (
-                  <p className="text-gray-800 leading-relaxed">
+                  <p className="leading-relaxed" style={{ color: 'var(--text-primary)' }}>
                     {currentTranscript}
                     <span className="text-blue-500 italic">{interimTranscript}</span>
                   </p>
                 ) : (
-                  <p className="text-gray-400 italic text-center py-8">
+                  <p className="italic text-center py-8" style={{ color: 'var(--text-muted)' }}>
                     {isRecording
                       ? '🎤 Start speaking... your words will appear here in real-time'
                       : '👆 Click "Start Recording" and speak your answer'}
                   </p>
                 )}
               </div>
-              <div className="flex justify-between text-sm text-gray-500 mt-2">
+              <div className="flex justify-between text-sm mt-2" style={{ color: 'var(--text-muted)' }}>
                 <span>{currentTranscript.split(' ').filter(w => w).length} words</span>
                 {isRecording && <span className="text-red-500 flex items-center gap-1">
                   <span className="w-2 h-2 bg-red-500 rounded-full animate-pulse"></span> Recording
@@ -796,10 +808,15 @@ const Interview = () => {
             <button
               onClick={handleSubmitAnswer}
               disabled={(!currentTranscript.trim() && audioChunksRef.current.length === 0) || isSubmitting}
-              className={`w-full py-3 px-6 rounded-lg font-semibold text-white flex items-center justify-center gap-2 transition-all duration-200 ${(!currentTranscript.trim() && audioChunksRef.current.length === 0) || isSubmitting
-                ? 'bg-gray-400 cursor-not-allowed'
-                : 'bg-primary-600 hover:bg-primary-700 hover:shadow-lg'
-                }`}
+              className="w-full py-3.5 px-6 rounded-xl font-semibold text-white flex items-center justify-center gap-2 transition-all duration-200"
+              style={{
+                background: (!currentTranscript.trim() && audioChunksRef.current.length === 0) || isSubmitting
+                  ? 'var(--text-muted)'
+                  : 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+                opacity: (!currentTranscript.trim() && audioChunksRef.current.length === 0) || isSubmitting ? 0.5 : 1,
+                cursor: (!currentTranscript.trim() && audioChunksRef.current.length === 0) || isSubmitting ? 'not-allowed' : 'pointer',
+                boxShadow: (!currentTranscript.trim() && audioChunksRef.current.length === 0) || isSubmitting ? 'none' : '0 4px 15px rgba(99, 102, 241, 0.35)',
+              }}
             >
               {isSubmitting ? (
                 <>
@@ -823,12 +840,12 @@ const Interview = () => {
             </button>
 
             {/* Tips */}
-            <div className="mt-6 p-4 bg-blue-50 rounded-lg">
-              <h4 className="font-medium text-blue-900 mb-2">🎯 Voice Interview Tips</h4>
-              <ul className="text-sm text-blue-800 space-y-1">
+            <div className="mt-6 p-4 rounded-xl" style={{ background: 'rgba(99, 102, 241, 0.06)', border: '1px solid rgba(99, 102, 241, 0.1)' }}>
+              <h4 className="font-medium mb-2" style={{ color: 'var(--text-primary)' }}>🎯 Voice Interview Tips</h4>
+              <ul className="text-sm space-y-1" style={{ color: 'var(--text-secondary)' }}>
                 <li>• Speak clearly and at a steady pace</li>
                 <li>• Look at the camera while speaking</li>
-                <li>• Avoid long pauses - they affect confidence score</li>
+                <li>• Avoid long pauses — they affect confidence score</li>
                 <li>• Your speech is transcribed in real-time</li>
                 <li>• Confidence is calculated at the end</li>
               </ul>

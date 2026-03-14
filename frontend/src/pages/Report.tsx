@@ -11,6 +11,7 @@ import {
   XCircle,
   Download,
   Home,
+  FileDown,
 } from 'lucide-react';
 import { generateAnalysis, getReport } from '../services/api';
 
@@ -74,12 +75,10 @@ const Report = () => {
       if (!sessionId) return;
 
       try {
-        // Try to get existing report first
         let response;
         try {
           response = await getReport(sessionId);
         } catch {
-          // If not found, generate it
           response = await generateAnalysis(sessionId);
         }
         setReport(response.report);
@@ -95,29 +94,29 @@ const Report = () => {
   }, [sessionId]);
 
   const getScoreColor = (score: number) => {
-    if (score >= 80) return 'text-green-600';
-    if (score >= 60) return 'text-blue-600';
-    if (score >= 40) return 'text-yellow-600';
-    return 'text-red-600';
+    if (score >= 80) return '#22c55e';
+    if (score >= 60) return '#6366f1';
+    if (score >= 40) return '#f59e0b';
+    return '#ef4444';
   };
 
-  const getScoreBgColor = (score: number) => {
-    if (score >= 80) return 'bg-green-100';
-    if (score >= 60) return 'bg-blue-100';
-    if (score >= 40) return 'bg-yellow-100';
-    return 'bg-red-100';
+  const getScoreBg = (score: number) => {
+    if (score >= 80) return 'rgba(34, 197, 94, 0.1)';
+    if (score >= 60) return 'rgba(99, 102, 241, 0.1)';
+    if (score >= 40) return 'rgba(245, 158, 11, 0.1)';
+    return 'rgba(239, 68, 68, 0.1)';
   };
 
-  const getVerdictIcon = (verdict: string) => {
-    if (verdict.includes('Strong')) return <CheckCircle className="w-8 h-8 text-green-500" />;
-    if (verdict.includes('Good')) return <CheckCircle className="w-8 h-8 text-blue-500" />;
-    if (verdict.includes('Potential')) return <AlertCircle className="w-8 h-8 text-yellow-500" />;
-    return <XCircle className="w-8 h-8 text-red-500" />;
+  const getVerdictStyle = (verdict: string) => {
+    if (verdict.includes('Strong')) return { bg: 'rgba(34, 197, 94, 0.08)', border: 'rgba(34, 197, 94, 0.2)', icon: <CheckCircle className="w-8 h-8 text-green-500" /> };
+    if (verdict.includes('Good')) return { bg: 'rgba(99, 102, 241, 0.08)', border: 'rgba(99, 102, 241, 0.2)', icon: <CheckCircle className="w-8 h-8 text-primary-500" /> };
+    if (verdict.includes('Potential')) return { bg: 'rgba(245, 158, 11, 0.08)', border: 'rgba(245, 158, 11, 0.2)', icon: <AlertCircle className="w-8 h-8 text-amber-500" /> };
+    return { bg: 'rgba(239, 68, 68, 0.08)', border: 'rgba(239, 68, 68, 0.2)', icon: <XCircle className="w-8 h-8 text-red-500" /> };
   };
 
   const downloadReport = () => {
     if (!report) return;
-    
+
     const reportText = `
 AI INTERVIEW ANALYSIS REPORT
 ============================
@@ -158,11 +157,6 @@ ${report.recommendation.summary}
 SPEECH CONFIDENCE ANALYSIS
 --------------------------
 ${report.confidence_analysis.interpretation}
-
-Note: Confidence was calculated based on speech patterns including:
-- Voice volume and clarity
-- Speech pace and rhythm
-- Pauses and hesitations
     `.trim();
 
     const blob = new Blob([reportText], { type: 'text/plain' });
@@ -176,13 +170,17 @@ Note: Confidence was calculated based on speech patterns including:
     URL.revokeObjectURL(url);
   };
 
+  const downloadAsPdf = () => {
+    window.print();
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Generating your analysis report...</p>
-          <p className="text-sm text-gray-500 mt-2">This may take a moment</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500 mx-auto mb-4"></div>
+          <p style={{ color: 'var(--text-secondary)' }}>Generating your analysis report...</p>
+          <p className="text-sm mt-2" style={{ color: 'var(--text-muted)' }}>This may take a moment</p>
         </div>
       </div>
     );
@@ -193,9 +191,9 @@ Note: Confidence was calculated based on speech patterns including:
       <div className="min-h-screen flex items-center justify-center p-4">
         <div className="card max-w-md text-center">
           <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <h2 className="text-xl font-bold text-gray-900 mb-2">Error</h2>
-          <p className="text-gray-600 mb-4">{error || 'Report not available'}</p>
-          <button onClick={() => navigate('/')} className="btn-primary">
+          <h2 className="text-xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>Error</h2>
+          <p className="mb-4" style={{ color: 'var(--text-secondary)' }}>{error || 'Report not available'}</p>
+          <button onClick={() => navigate('/setup')} className="btn-primary">
             Go Back Home
           </button>
         </div>
@@ -203,25 +201,31 @@ Note: Confidence was calculated based on speech patterns including:
     );
   }
 
+  const verdictStyle = getVerdictStyle(report.recommendation.verdict);
+
   return (
     <div className="min-h-screen py-8 px-4">
-      <div className="max-w-5xl mx-auto">
+      <div className="max-w-5xl mx-auto animate-fade-in">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900 mb-2">
+            <h1 className="text-3xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>
               Interview Analysis Report
             </h1>
-            <p className="text-gray-600">
+            <p style={{ color: 'var(--text-secondary)' }}>
               Generated on {new Date(report.generated_at).toLocaleDateString()}
             </p>
           </div>
-          <div className="flex gap-3 mt-4 md:mt-0">
+          <div className="flex gap-3 mt-4 md:mt-0 flex-wrap">
+            <button onClick={downloadAsPdf} className="btn-primary flex items-center gap-2">
+              <FileDown className="w-4 h-4" />
+              Download PDF
+            </button>
             <button onClick={downloadReport} className="btn-secondary flex items-center gap-2">
               <Download className="w-4 h-4" />
-              Download
+              Download TXT
             </button>
-            <button onClick={() => navigate('/')} className="btn-primary flex items-center gap-2">
+            <button onClick={() => navigate('/setup')} className="btn-secondary flex items-center gap-2">
               <Home className="w-4 h-4" />
               New Interview
             </button>
@@ -229,18 +233,16 @@ Note: Confidence was calculated based on speech patterns including:
         </div>
 
         {/* Recommendation Card */}
-        <div className={`card mb-6 border-2 ${
-          report.recommendation.verdict.includes('Strong') ? 'border-green-300 bg-green-50' :
-          report.recommendation.verdict.includes('Good') ? 'border-blue-300 bg-blue-50' :
-          report.recommendation.verdict.includes('Potential') ? 'border-yellow-300 bg-yellow-50' :
-          'border-red-300 bg-red-50'
-        }`}>
+        <div
+          className="card mb-6 animate-slide-up"
+          style={{ background: verdictStyle.bg, borderColor: verdictStyle.border }}
+        >
           <div className="flex items-start gap-4">
-            {getVerdictIcon(report.recommendation.verdict)}
+            {verdictStyle.icon}
             <div>
-              <h2 className="text-xl font-bold text-gray-900">{report.recommendation.verdict}</h2>
-              <p className="text-gray-700 mt-1">{report.recommendation.summary}</p>
-              <p className="text-2xl font-bold mt-2 text-gray-900">
+              <h2 className="text-xl font-bold" style={{ color: 'var(--text-primary)' }}>{report.recommendation.verdict}</h2>
+              <p className="mt-1" style={{ color: 'var(--text-secondary)' }}>{report.recommendation.summary}</p>
+              <p className="text-2xl font-bold mt-2" style={{ color: 'var(--text-primary)' }}>
                 Overall Score: {report.recommendation.score}%
               </p>
             </div>
@@ -249,47 +251,27 @@ Note: Confidence was calculated based on speech patterns including:
 
         {/* Score Cards */}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
-          <div className="card text-center">
-            <Award className={`w-8 h-8 mx-auto mb-2 ${getScoreColor(report.scores.overall_score)}`} />
-            <p className="text-sm text-gray-600 mb-1">Overall</p>
-            <p className={`text-2xl font-bold ${getScoreColor(report.scores.overall_score)}`}>
-              {report.scores.overall_score}%
-            </p>
-          </div>
-          <div className="card text-center">
-            <Target className={`w-8 h-8 mx-auto mb-2 ${getScoreColor(report.scores.relevance_score)}`} />
-            <p className="text-sm text-gray-600 mb-1">Relevance</p>
-            <p className={`text-2xl font-bold ${getScoreColor(report.scores.relevance_score)}`}>
-              {report.scores.relevance_score}%
-            </p>
-          </div>
-          <div className="card text-center">
-            <MessageCircle className={`w-8 h-8 mx-auto mb-2 ${getScoreColor(report.scores.clarity_score)}`} />
-            <p className="text-sm text-gray-600 mb-1">Clarity</p>
-            <p className={`text-2xl font-bold ${getScoreColor(report.scores.clarity_score)}`}>
-              {report.scores.clarity_score}%
-            </p>
-          </div>
-          <div className="card text-center">
-            <FileText className={`w-8 h-8 mx-auto mb-2 ${getScoreColor(report.scores.depth_score)}`} />
-            <p className="text-sm text-gray-600 mb-1">Depth</p>
-            <p className={`text-2xl font-bold ${getScoreColor(report.scores.depth_score)}`}>
-              {report.scores.depth_score}%
-            </p>
-          </div>
-          <div className="card text-center">
-            <TrendingUp className={`w-8 h-8 mx-auto mb-2 ${getScoreColor(report.scores.confidence_score)}`} />
-            <p className="text-sm text-gray-600 mb-1">Confidence</p>
-            <p className={`text-2xl font-bold ${getScoreColor(report.scores.confidence_score)}`}>
-              {report.scores.confidence_score}%
-            </p>
-          </div>
+          {[
+            { label: 'Overall', score: report.scores.overall_score, icon: Award },
+            { label: 'Relevance', score: report.scores.relevance_score, icon: Target },
+            { label: 'Clarity', score: report.scores.clarity_score, icon: MessageCircle },
+            { label: 'Depth', score: report.scores.depth_score, icon: FileText },
+            { label: 'Confidence', score: report.scores.confidence_score, icon: TrendingUp },
+          ].map(({ label, score, icon: Icon }) => (
+            <div key={label} className="card text-center">
+              <Icon className="w-7 h-7 mx-auto mb-2" style={{ color: getScoreColor(score) }} />
+              <p className="text-sm mb-1" style={{ color: 'var(--text-muted)' }}>{label}</p>
+              <p className="text-2xl font-bold" style={{ color: getScoreColor(score) }}>
+                {score}%
+              </p>
+            </div>
+          ))}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
           {/* Strengths */}
           <div className="card">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+            <h3 className="text-lg font-semibold mb-4 flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
               <CheckCircle className="w-5 h-5 text-green-500" />
               Strengths
             </h3>
@@ -297,7 +279,7 @@ Note: Confidence was calculated based on speech patterns including:
               {report.strengths.map((strength, index) => (
                 <li key={index} className="flex items-start gap-2">
                   <span className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0" />
-                  <span className="text-gray-700">{strength}</span>
+                  <span style={{ color: 'var(--text-secondary)' }}>{strength}</span>
                 </li>
               ))}
             </ul>
@@ -305,15 +287,15 @@ Note: Confidence was calculated based on speech patterns including:
 
           {/* Areas for Improvement */}
           <div className="card">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-              <AlertCircle className="w-5 h-5 text-yellow-500" />
+            <h3 className="text-lg font-semibold mb-4 flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
+              <AlertCircle className="w-5 h-5 text-amber-500" />
               Areas for Improvement
             </h3>
             <ul className="space-y-2">
               {report.areas_for_improvement.map((area, index) => (
                 <li key={index} className="flex items-start gap-2">
-                  <span className="w-2 h-2 bg-yellow-500 rounded-full mt-2 flex-shrink-0" />
-                  <span className="text-gray-700">{area}</span>
+                  <span className="w-2 h-2 bg-amber-500 rounded-full mt-2 flex-shrink-0" />
+                  <span style={{ color: 'var(--text-secondary)' }}>{area}</span>
                 </li>
               ))}
             </ul>
@@ -322,38 +304,37 @@ Note: Confidence was calculated based on speech patterns including:
 
         {/* Speech Confidence Analysis */}
         <div className="card mb-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">
+          <h3 className="text-lg font-semibold mb-4" style={{ color: 'var(--text-primary)' }}>
             🎤 Speech Confidence Analysis
           </h3>
           <div className="flex flex-col md:flex-row md:items-center gap-6">
-            <div className={`text-center p-6 rounded-xl ${getScoreBgColor(report.confidence_analysis.overall_confidence)}`}>
-              <p className={`text-4xl font-bold ${getScoreColor(report.confidence_analysis.overall_confidence)}`}>
+            <div className="text-center p-6 rounded-2xl" style={{ background: getScoreBg(report.confidence_analysis.overall_confidence) }}>
+              <p className="text-4xl font-bold" style={{ color: getScoreColor(report.confidence_analysis.overall_confidence) }}>
                 {report.confidence_analysis.overall_confidence}%
               </p>
-              <p className="text-sm font-medium text-gray-700 mt-1">
+              <p className="text-sm font-medium mt-1" style={{ color: 'var(--text-secondary)' }}>
                 {report.confidence_analysis.category}
               </p>
             </div>
             <div className="flex-1">
-              <p className="text-gray-700 leading-relaxed mb-4">
+              <p className="leading-relaxed mb-4" style={{ color: 'var(--text-secondary)' }}>
                 {report.confidence_analysis.interpretation}
               </p>
-              {/* Confidence Breakdown */}
               {report.confidence_analysis.speech_confidence !== undefined && (
-                <div className="grid grid-cols-2 gap-4 p-4 bg-gray-50 rounded-lg">
+                <div className="grid grid-cols-2 gap-4 p-4 rounded-xl" style={{ background: 'var(--bg-glass)', border: '1px solid var(--border-glass)' }}>
                   <div className="text-center">
-                    <p className="text-xs text-gray-500 mb-1">Speech Delivery</p>
-                    <p className={`text-xl font-bold ${getScoreColor(report.confidence_analysis.speech_confidence)}`}>
+                    <p className="text-xs mb-1" style={{ color: 'var(--text-muted)' }}>Speech Delivery</p>
+                    <p className="text-xl font-bold" style={{ color: getScoreColor(report.confidence_analysis.speech_confidence) }}>
                       {report.confidence_analysis.speech_confidence}%
                     </p>
-                    <p className="text-xs text-gray-400">Volume, pace, pauses</p>
+                    <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Volume, pace, pauses</p>
                   </div>
                   <div className="text-center">
-                    <p className="text-xs text-gray-500 mb-1">Answer Quality</p>
-                    <p className={`text-xl font-bold ${getScoreColor(report.confidence_analysis.answer_quality || 0)}`}>
+                    <p className="text-xs mb-1" style={{ color: 'var(--text-muted)' }}>Answer Quality</p>
+                    <p className="text-xl font-bold" style={{ color: getScoreColor(report.confidence_analysis.answer_quality || 0) }}>
                       {report.confidence_analysis.answer_quality}%
                     </p>
-                    <p className="text-xs text-gray-400">Relevance, clarity, depth</p>
+                    <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Relevance, clarity, depth</p>
                   </div>
                 </div>
               )}
@@ -363,17 +344,18 @@ Note: Confidence was calculated based on speech patterns including:
           {/* Per-question confidence chart */}
           {report.confidence_analysis.per_question_confidence.length > 0 && (
             <div className="mt-6">
-              <h4 className="text-sm font-medium text-gray-600 mb-3">Confidence per Question</h4>
+              <h4 className="text-sm font-medium mb-3" style={{ color: 'var(--text-muted)' }}>Confidence per Question</h4>
               <div className="flex items-end gap-2 h-32">
                 {report.confidence_analysis.per_question_confidence.map((score, index) => (
                   <div key={index} className="flex-1 flex flex-col items-center">
                     <div
-                      className={`w-full rounded-t transition-all duration-300 ${
-                        score >= 60 ? 'bg-green-500' : score >= 40 ? 'bg-yellow-500' : 'bg-red-500'
-                      }`}
-                      style={{ height: `${score}%` }}
+                      className="w-full rounded-t-lg transition-all duration-500"
+                      style={{
+                        height: `${score}%`,
+                        background: `linear-gradient(to top, ${getScoreColor(score)}, ${getScoreColor(score)}88)`,
+                      }}
                     />
-                    <span className="text-xs text-gray-500 mt-1">Q{index + 1}</span>
+                    <span className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>Q{index + 1}</span>
                   </div>
                 ))}
               </div>
@@ -382,58 +364,66 @@ Note: Confidence was calculated based on speech patterns including:
         </div>
 
         {/* Detailed Analysis */}
-        <div className="card">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">
+        <div className="card mb-6">
+          <h3 className="text-lg font-semibold mb-4" style={{ color: 'var(--text-primary)' }}>
             Detailed Question Analysis
           </h3>
           <div className="space-y-4">
-            {report.detailed_analysis.map((analysis, index) => (
-              <div key={index} className="p-4 bg-gray-50 rounded-lg">
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="font-medium text-gray-900">Question {analysis.question_id}</h4>
-                  <span className={`px-3 py-1 rounded-full text-sm font-medium ${getScoreBgColor(analysis.relevance_score)} ${getScoreColor(analysis.relevance_score)}`}>
-                    Avg: {Math.round((analysis.relevance_score + analysis.clarity_score + analysis.depth_score) / 3)}%
-                  </span>
+            {report.detailed_analysis.map((analysis, index) => {
+              const avgScore = Math.round((analysis.relevance_score + analysis.clarity_score + analysis.depth_score) / 3);
+              return (
+                <div key={index} className="p-4 rounded-xl" style={{ background: 'var(--bg-glass)', border: '1px solid var(--border-glass)' }}>
+                  <div className="flex items-center justify-between mb-3">
+                    <h4 className="font-medium" style={{ color: 'var(--text-primary)' }}>Question {analysis.question_id}</h4>
+                    <span
+                      className="px-3 py-1 rounded-full text-sm font-medium"
+                      style={{ background: getScoreBg(avgScore), color: getScoreColor(avgScore) }}
+                    >
+                      Avg: {avgScore}%
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-4 mb-3">
+                    {[
+                      { label: 'Relevance', score: analysis.relevance_score },
+                      { label: 'Clarity', score: analysis.clarity_score },
+                      { label: 'Depth', score: analysis.depth_score },
+                    ].map(({ label, score }) => (
+                      <div key={label} className="text-center">
+                        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{label}</p>
+                        <p className="font-semibold" style={{ color: getScoreColor(score) }}>{score}%</p>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{analysis.feedback}</p>
                 </div>
-                <div className="grid grid-cols-3 gap-4 mb-3">
-                  <div className="text-center">
-                    <p className="text-xs text-gray-500">Relevance</p>
-                    <p className={`font-semibold ${getScoreColor(analysis.relevance_score)}`}>{analysis.relevance_score}%</p>
-                  </div>
-                  <div className="text-center">
-                    <p className="text-xs text-gray-500">Clarity</p>
-                    <p className={`font-semibold ${getScoreColor(analysis.clarity_score)}`}>{analysis.clarity_score}%</p>
-                  </div>
-                  <div className="text-center">
-                    <p className="text-xs text-gray-500">Depth</p>
-                    <p className={`font-semibold ${getScoreColor(analysis.depth_score)}`}>{analysis.depth_score}%</p>
-                  </div>
-                </div>
-                <p className="text-sm text-gray-600">{analysis.feedback}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
         {/* Candidate Info */}
-        <div className="card mt-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">
+        <div className="card">
+          <h3 className="text-lg font-semibold mb-4" style={{ color: 'var(--text-primary)' }}>
             Candidate Information
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <p className="text-sm text-gray-500">Name</p>
-              <p className="font-medium text-gray-900">{report.candidate_info.name || 'N/A'}</p>
+              <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Name</p>
+              <p className="font-medium" style={{ color: 'var(--text-primary)' }}>{report.candidate_info.name || 'N/A'}</p>
             </div>
             <div>
-              <p className="text-sm text-gray-500">Email</p>
-              <p className="font-medium text-gray-900">{report.candidate_info.email || 'N/A'}</p>
+              <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Email</p>
+              <p className="font-medium" style={{ color: 'var(--text-primary)' }}>{report.candidate_info.email || 'N/A'}</p>
             </div>
             <div className="md:col-span-2">
-              <p className="text-sm text-gray-500">Skills</p>
+              <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Skills</p>
               <div className="flex flex-wrap gap-2 mt-1">
                 {report.candidate_info.skills.map((skill, index) => (
-                  <span key={index} className="px-2 py-1 bg-primary-100 text-primary-700 rounded text-sm">
+                  <span
+                    key={index}
+                    className="px-2.5 py-1 rounded-lg text-sm font-medium"
+                    style={{ background: 'rgba(99, 102, 241, 0.1)', color: '#818cf8' }}
+                  >
                     {skill}
                   </span>
                 ))}

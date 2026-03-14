@@ -2,63 +2,153 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ── Base ────────────────────────────────────────────── */
 :root {
-  font-family: 'Inter', sans-serif;
+  font-family: 'Inter', system-ui, sans-serif;
   line-height: 1.5;
   font-weight: 400;
-
-  color-scheme: light;
-  color: #1f2937; /* gray-800 */
-  background-color: #f9fafb; /* gray-50 */
-
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+
+  --bg-primary: #f8f7ff;
+  --bg-secondary: #ffffff;
+  --bg-glass: rgba(255, 255, 255, 0.7);
+  --border-glass: rgba(99, 102, 241, 0.12);
+  --text-primary: #1e1b4b;
+  --text-secondary: #4b5563;
+  --text-muted: #9ca3af;
+  --shadow-glass: 0 8px 32px rgba(99, 102, 241, 0.08);
+  --shadow-glass-hover: 0 16px 48px rgba(99, 102, 241, 0.14);
+}
+
+.dark {
+  --bg-primary: #0a0914;
+  --bg-secondary: #110f1f;
+  --bg-glass: rgba(17, 15, 31, 0.75);
+  --border-glass: rgba(99, 102, 241, 0.18);
+  --text-primary: #e8e6f0;
+  --text-secondary: #a5a3b3;
+  --text-muted: #6b6980;
+  --shadow-glass: 0 8px 32px rgba(0, 0, 0, 0.3);
+  --shadow-glass-hover: 0 16px 48px rgba(99, 102, 241, 0.15);
 }
 
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
+/* ── Component Layer ─────────────────────────────────── */
 @layer components {
-  .btn-primary {
-    @apply bg-primary-600 hover:bg-primary-700 text-white font-semibold py-2 px-4 rounded-lg transition-all duration-300 transform hover:scale-105 shadow-md hover:shadow-lg;
-  }
-
-  .btn-secondary {
-    @apply bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold py-2 px-4 rounded-lg transition-colors duration-200;
+  .glass {
+    background: var(--bg-glass);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border-glass);
+    box-shadow: var(--shadow-glass);
   }
 
   .card {
-    @apply bg-white rounded-xl shadow-md p-6 md:p-8 transition-all duration-300 hover:shadow-xl;
+    @apply rounded-2xl p-6 md:p-8 transition-all duration-300;
+    background: var(--bg-glass);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border-glass);
+    box-shadow: var(--shadow-glass);
+  }
+
+  .card:hover {
+    box-shadow: var(--shadow-glass-hover);
+    transform: translateY(-2px);
+  }
+
+  .btn-primary {
+    @apply font-semibold py-2.5 px-5 rounded-xl transition-all duration-300 transform hover:scale-[1.03] shadow-lg;
+    background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    color: white;
+    box-shadow: 0 4px 15px rgba(99, 102, 241, 0.35);
+  }
+
+  .btn-primary:hover {
+    background: linear-gradient(135deg, #4f46e5, #7c3aed);
+    box-shadow: 0 6px 25px rgba(99, 102, 241, 0.45);
+  }
+
+  .btn-primary:disabled {
+    opacity: 0.5;
+    transform: none;
+    cursor: not-allowed;
+  }
+
+  .btn-secondary {
+    @apply font-semibold py-2.5 px-5 rounded-xl transition-all duration-200;
+    background: var(--bg-glass);
+    border: 1px solid var(--border-glass);
+    color: var(--text-primary);
+  }
+
+  .btn-secondary:hover {
+    border-color: rgba(99, 102, 241, 0.3);
+    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.1);
   }
 
   .input-field {
-    @apply w-full px-4 py-3 bg-gray-100 border-2 border-transparent rounded-lg focus:ring-2 focus:ring-primary-500 focus:bg-white focus:border-primary-300 outline-none transition-all duration-200;
+    @apply w-full px-4 py-3 rounded-xl outline-none transition-all duration-200;
+    background: var(--bg-glass);
+    border: 1.5px solid var(--border-glass);
+    color: var(--text-primary);
+  }
+
+  .input-field:focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+  }
+
+  .gradient-text {
+    background: linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #f59e0b 100%);
+    background-size: 200% 200%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: gradient 8s ease infinite;
   }
 
   .step-card {
-    @apply relative bg-white p-6 rounded-xl shadow-md transition-all duration-300 hover:shadow-lg hover:-translate-y-2;
+    @apply relative rounded-2xl p-6 transition-all duration-300;
+    background: var(--bg-glass);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border-glass);
+    box-shadow: var(--shadow-glass);
+  }
+
+  .step-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-glass-hover);
   }
 
   .step-icon {
-    @apply w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4;
+    @apply w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4;
   }
 }
 
-/* Video container styles */
+/* ── Video container ─────────────────────────────────── */
 .video-container {
   position: relative;
   width: 100%;
   max-width: 640px;
   aspect-ratio: 4/3;
-  background: #111827; /* gray-900 */
-  border-radius: 12px;
+  background: #0f0d1a;
+  border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--border-glass);
 }
 
 .video-container video {
@@ -67,21 +157,150 @@ body {
   object-fit: cover;
 }
 
-/* Recording indicator */
+/* ── Recording indicator ─────────────────────────────── */
 .recording-indicator {
   animation: blink 1.5s infinite ease-in-out;
 }
 
 @keyframes blink {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.4); opacity: 0.7; }
+
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  50% {
+    transform: scale(1.4);
+    opacity: 0.7;
+  }
 }
 
-/* Progress bar */
+/* ── Progress bar ────────────────────────────────────── */
 .progress-bar {
-  @apply h-2.5 bg-gray-200 rounded-full overflow-hidden;
+  @apply h-2.5 rounded-full overflow-hidden;
+  background: var(--border-glass);
 }
 
 .progress-bar-fill {
-  @apply h-full bg-gradient-to-r from-primary-500 to-primary-600 transition-all duration-500 ease-out;
+  @apply h-full transition-all duration-500 ease-out;
+  background: linear-gradient(90deg, #6366f1, #a855f7, #6366f1);
+  background-size: 200% 100%;
+  animation: gradient 3s ease infinite;
+}
+
+/* ── Animations ──────────────────────────────────────── */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gradient {
+
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+/* ── Scrollbar ───────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(99, 102, 241, 0.2);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(99, 102, 241, 0.4);
+}
+
+/* Dark mode select/option fix */
+.dark select option {
+  background: #1e1b4b;
+  color: #e8e6f0;
+}
+
+/* ── Print Styles (PDF Download) ─────────────────────── */
+@media print {
+  body {
+    background: white !important;
+    color: #1e1b4b !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Hide non-essential UI */
+  nav,
+  .print\\:hidden,
+  button {
+    display: none !important;
+  }
+
+  /* Show download/action buttons' area as hidden */
+  .flex.gap-3.mt-4 {
+    display: none !important;
+  }
+
+  /* Force light card backgrounds */
+  .card,
+  .glass {
+    background: white !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
+    border: 1px solid #e5e7eb !important;
+    break-inside: avoid;
+  }
+
+  /* Force readable text */
+  [style*="--text-primary"] {
+    color: #1e1b4b !important;
+  }
+
+  [style*="--text-secondary"] {
+    color: #4b5563 !important;
+  }
+
+  [style*="--text-muted"] {
+    color: #9ca3af !important;
+  }
+
+  /* Page margins */
+  @page {
+    margin: 1cm;
+    size: A4;
+  }
+
+  /* Prevent breaks inside cards */
+  .card {
+    page-break-inside: avoid;
+  }
 }
